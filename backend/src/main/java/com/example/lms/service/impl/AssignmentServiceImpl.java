@@ -20,7 +20,6 @@ import com.example.lms.repository.AssignmentSubmissionRepository;
 import com.example.lms.repository.AttendanceRepository;
 import com.example.lms.repository.UserRepository;
 import com.example.lms.service.AssignmentService;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,13 +31,23 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
-@RequiredArgsConstructor
 public class AssignmentServiceImpl implements AssignmentService {
 
     private final AssignmentRepository assignmentRepository;
     private final UserRepository userRepository;
     private final AssignmentSubmissionRepository submissionRepository;
     private final AttendanceRepository attendanceRepository;
+
+    public AssignmentServiceImpl(
+            AssignmentRepository assignmentRepository,
+            UserRepository userRepository,
+            AssignmentSubmissionRepository submissionRepository,
+            AttendanceRepository attendanceRepository) {
+        this.assignmentRepository = assignmentRepository;
+        this.userRepository = userRepository;
+        this.submissionRepository = submissionRepository;
+        this.attendanceRepository = attendanceRepository;
+    }
 
     @Override
     @Transactional
