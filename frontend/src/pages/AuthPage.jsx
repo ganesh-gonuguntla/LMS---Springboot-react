@@ -52,7 +52,7 @@ export default function AuthPage() {
       <div className="auth-layout">
         <aside className="auth-showcase">
           <div className="auth-showcase__content">
-            <p className="eyebrow">Greenfield LMS</p>
+            <p className="eyebrow">LMS Portal</p>
             <h1>Learn calmly. Teach clearly.</h1>
             <p className="subtitle">
               A warm learning space for attendance, assignments, and classroom progress —

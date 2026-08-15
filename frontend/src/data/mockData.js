@@ -63,7 +63,7 @@ export const initialAssignments = [
 export const demoTeacher = {
   id: 'teacher-1',
   name: 'Ms. Nora Green',
-  email: 'teacher@greenfield.edu',
+  email: 'teacher@lmsportal.edu',
   password: 'teacher123',
   role: 'teacher',
 }
@@ -72,7 +72,7 @@ export const demoStudents = [
   {
     id: 'student-1',
     name: 'Ava Patel',
-    email: 'ava@greenfield.edu',
+    email: 'ava@lmsportal.edu',
     password: 'student123',
     role: 'student',
     studentId: 1,
