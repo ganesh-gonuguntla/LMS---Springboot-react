@@ -20,6 +20,7 @@ import com.example.lms.repository.AssignmentSubmissionRepository;
 import com.example.lms.repository.AttendanceRepository;
 import com.example.lms.repository.UserRepository;
 import com.example.lms.service.AssignmentService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,25 +28,17 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
+@RequiredArgsConstructor
 public class AssignmentServiceImpl implements AssignmentService {
 
     private final AssignmentRepository assignmentRepository;
     private final UserRepository userRepository;
     private final AssignmentSubmissionRepository submissionRepository;
     private final AttendanceRepository attendanceRepository;
-
-    public AssignmentServiceImpl(
-            AssignmentRepository assignmentRepository,
-            UserRepository userRepository,
-            AssignmentSubmissionRepository submissionRepository,
-            AttendanceRepository attendanceRepository) {
-        this.assignmentRepository = assignmentRepository;
-        this.userRepository = userRepository;
-        this.submissionRepository = submissionRepository;
-        this.attendanceRepository = attendanceRepository;
-    }
 
     @Override
     @Transactional
@@ -90,6 +83,10 @@ public class AssignmentServiceImpl implements AssignmentService {
         User student = userRepository.findById(studentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Student not found"));
 
+        if (student.getRoles().stream().noneMatch(role -> role == Role.ROLE_STUDENT)) {
+            throw new BadRequestException("Only students can submit assignments");
+        }
+
         if (submissionRepository.existsByAssignmentIdAndStudentId(assignmentId, studentId)) {
             throw new BadRequestException("Assignment already submitted by this student");
         }
@@ -117,11 +114,20 @@ public class AssignmentServiceImpl implements AssignmentService {
         User student = userRepository.findById(request.studentId())
                 .orElseThrow(() -> new ResourceNotFoundException("Student not found"));
 
+        if (student.getRoles().stream().noneMatch(role -> role == Role.ROLE_STUDENT)) {
+            throw new BadRequestException("Attendance can only be marked for students");
+        }
+
+        String status = request.status();
+        if (status == null || (!"present".equalsIgnoreCase(status) && !"late".equalsIgnoreCase(status) && !"absent".equalsIgnoreCase(status))) {
+            throw new BadRequestException("Invalid attendance status. Must be 'present', 'late', or 'absent'");
+        }
+
         Attendance existing = attendanceRepository.findByStudentAndDate(student, request.date())
                 .orElse(null);
 
         if (existing != null) {
-            existing.setStatus(request.status());
+            existing.setStatus(status);
             Attendance saved = attendanceRepository.save(existing);
             return new AttendanceResponse(saved.getId(), saved.getStudent().getId(), saved.getStudent().getUsername(), saved.getDate(), saved.getStatus());
         }
@@ -129,15 +135,14 @@ public class AssignmentServiceImpl implements AssignmentService {
         Attendance attendance = new Attendance();
         attendance.setStudent(student);
         attendance.setDate(request.date());
-        attendance.setStatus(request.status());
+        attendance.setStatus(status);
         Attendance saved = attendanceRepository.save(attendance);
         return new AttendanceResponse(saved.getId(), saved.getStudent().getId(), saved.getStudent().getUsername(), saved.getDate(), saved.getStatus());
     }
 
     @Override
     public List<AttendanceResponse> getAttendanceForDate(LocalDate date) {
-        return attendanceRepository.findAll().stream()
-                .filter(attendance -> attendance.getDate().equals(date))
+        return attendanceRepository.findAllByDate(date).stream()
                 .map(attendance -> new AttendanceResponse(
                         attendance.getId(),
                         attendance.getStudent().getId(),
@@ -153,18 +158,20 @@ public class AssignmentServiceImpl implements AssignmentService {
                 .filter(user -> user.getRoles().stream().anyMatch(role -> role == Role.ROLE_STUDENT))
                 .toList();
 
+        List<Attendance> allAttendance = attendanceRepository.findAllByStudentIn(students);
+        Map<Long, List<Attendance>> attendanceByStudent = allAttendance.stream()
+                .collect(Collectors.groupingBy(att -> att.getStudent().getId()));
+
         return students.stream()
                 .map(student -> {
-                    List<Attendance> records = attendanceRepository.findAll().stream()
-                            .filter(attendance -> attendance.getStudent().getId().equals(student.getId()))
-                            .toList();
+                    List<Attendance> records = attendanceByStudent.getOrDefault(student.getId(), List.of());
 
                     double totalScore = 0.0;
                     for (Attendance record : records) {
-                        String status = record.getStatus();
-                        if ("present".equalsIgnoreCase(status)) {
+                        String recStatus = record.getStatus();
+                        if ("present".equalsIgnoreCase(recStatus)) {
                             totalScore += 100.0;
-                        } else if ("late".equalsIgnoreCase(status)) {
+                        } else if ("late".equalsIgnoreCase(recStatus)) {
                             totalScore += 50.0;
                         }
                     }
@@ -188,15 +195,21 @@ public class AssignmentServiceImpl implements AssignmentService {
                 .filter(user -> user.getRoles().stream().anyMatch(role -> role == Role.ROLE_STUDENT))
                 .toList();
 
+        List<Attendance> allAttendance = attendanceRepository.findAllByStudentIn(students);
+        Map<Long, List<Attendance>> attendanceByStudent = allAttendance.stream()
+                .collect(Collectors.groupingBy(att -> att.getStudent().getId()));
+
+        List<AssignmentSubmission> allSubmissions = submissionRepository.findAllByStudentIn(students);
+        Map<Long, List<AssignmentSubmission>> submissionsByStudent = allSubmissions.stream()
+                .collect(Collectors.groupingBy(sub -> sub.getStudent().getId()));
+
         return students.stream()
                 .map(student -> {
-                    List<AttendanceRecordResponse> log = attendanceRepository.findAll().stream()
-                            .filter(att -> att.getStudent().getId().equals(student.getId()))
+                    List<AttendanceRecordResponse> log = attendanceByStudent.getOrDefault(student.getId(), List.of()).stream()
                             .map(att -> new AttendanceRecordResponse(att.getDate().toString(), att.getStatus()))
                             .toList();
 
-                    List<Long> submittedAssignmentIds = submissionRepository.findAll().stream()
-                            .filter(sub -> sub.getStudent().getId().equals(student.getId()))
+                    List<Long> submittedAssignmentIds = submissionsByStudent.getOrDefault(student.getId(), List.of()).stream()
                             .map(sub -> sub.getAssignment().getId())
                             .toList();
 

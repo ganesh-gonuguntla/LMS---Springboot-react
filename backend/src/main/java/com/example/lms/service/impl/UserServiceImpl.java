@@ -17,20 +17,18 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Set;
 
+import lombok.RequiredArgsConstructor;
+
 // @Service marks this class as a Spring service bean.
 // Constructor injection is used explicitly so the dependencies are clear and testable.
 @Service
+@RequiredArgsConstructor
 public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final UserMapper userMapper;
 
-    public UserServiceImpl(UserRepository userRepository, PasswordEncoder passwordEncoder, UserMapper userMapper) {
-        this.userRepository = userRepository;
-        this.passwordEncoder = passwordEncoder;
-        this.userMapper = userMapper;
-    }
 
     // @Transactional ensures the method runs atomically.
     @Override

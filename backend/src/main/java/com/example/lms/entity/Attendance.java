@@ -12,11 +12,16 @@ import jakarta.persistence.UniqueConstraint;
 
 import java.time.LocalDate;
 
+import lombok.Getter;
+import lombok.Setter;
+
 @Entity
 @Table(
         name = "attendance",
         uniqueConstraints = @UniqueConstraint(columnNames = {"student_id", "date"})
 )
+@Getter
+@Setter
 public class Attendance {
 
     @Id
@@ -32,36 +37,4 @@ public class Attendance {
 
     @Column(nullable = false)
     private String status;
-
-    public Long getId() {
-        return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public User getStudent() {
-        return student;
-    }
-
-    public void setStudent(User student) {
-        this.student = student;
-    }
-
-    public LocalDate getDate() {
-        return date;
-    }
-
-    public void setDate(LocalDate date) {
-        this.date = date;
-    }
-
-    public String getStatus() {
-        return status;
-    }
-
-    public void setStatus(String status) {
-        this.status = status;
-    }
 }
