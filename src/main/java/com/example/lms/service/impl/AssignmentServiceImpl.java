@@ -1,0 +1,210 @@
+package com.example.lms.service.impl;
+
+import com.example.lms.dto.request.AssignmentRequest;
+import com.example.lms.dto.request.AssignmentSubmissionRequest;
+import com.example.lms.dto.request.AttendanceRequest;
+import com.example.lms.dto.response.AssignmentResponse;
+import com.example.lms.dto.response.AttendanceResponse;
+import com.example.lms.dto.response.StudentAttendanceSummaryResponse;
+import com.example.lms.dto.response.StudentDetailResponse;
+import com.example.lms.dto.response.AttendanceRecordResponse;
+import com.example.lms.entity.Assignment;
+import com.example.lms.entity.AssignmentSubmission;
+import com.example.lms.entity.Attendance;
+import com.example.lms.entity.User;
+import com.example.lms.enums.Role;
+import com.example.lms.exception.BadRequestException;
+import com.example.lms.exception.ResourceNotFoundException;
+import com.example.lms.repository.AssignmentRepository;
+import com.example.lms.repository.AssignmentSubmissionRepository;
+import com.example.lms.repository.AttendanceRepository;
+import com.example.lms.repository.UserRepository;
+import com.example.lms.service.AssignmentService;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Comparator;
+import java.util.List;
+
+@Service
+public class AssignmentServiceImpl implements AssignmentService {
+
+    private final AssignmentRepository assignmentRepository;
+    private final UserRepository userRepository;
+    private final AssignmentSubmissionRepository submissionRepository;
+    private final AttendanceRepository attendanceRepository;
+
+    public AssignmentServiceImpl(
+            AssignmentRepository assignmentRepository,
+            UserRepository userRepository,
+            AssignmentSubmissionRepository submissionRepository,
+            AttendanceRepository attendanceRepository) {
+        this.assignmentRepository = assignmentRepository;
+        this.userRepository = userRepository;
+        this.submissionRepository = submissionRepository;
+        this.attendanceRepository = attendanceRepository;
+    }
+
+    @Override
+    @Transactional
+    public AssignmentResponse createAssignment(AssignmentRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Assignment request cannot be null");
+        }
+
+        Assignment assignment = new Assignment();
+        assignment.setTitle(request.title());
+        assignment.setDescription(request.description());
+        assignment.setDueDate(request.dueDate());
+        assignment.setSubmissionType(request.submissionType());
+
+        Assignment saved = assignmentRepository.save(assignment);
+        return new AssignmentResponse(saved.getId(), saved.getTitle(), saved.getDescription(), saved.getDueDate(), saved.getSubmissionType(), saved.getCreatedAt());
+    }
+
+    @Override
+    public List<AssignmentResponse> getAllAssignments() {
+        return assignmentRepository.findAll().stream()
+                .map(assignment -> new AssignmentResponse(
+                        assignment.getId(),
+                        assignment.getTitle(),
+                        assignment.getDescription(),
+                        assignment.getDueDate(),
+                        assignment.getSubmissionType(),
+                        assignment.getCreatedAt()))
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public AssignmentResponse submitAssignment(Long assignmentId, Long studentId, AssignmentSubmissionRequest request) {
+        if (request == null || request.content() == null || request.content().isBlank()) {
+            throw new BadRequestException("Submission content is required");
+        }
+
+        Assignment assignment = assignmentRepository.findById(assignmentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Assignment not found"));
+
+        User student = userRepository.findById(studentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Student not found"));
+
+        if (submissionRepository.existsByAssignmentIdAndStudentId(assignmentId, studentId)) {
+            throw new BadRequestException("Assignment already submitted by this student");
+        }
+
+        if (assignment.getDueDate().isBefore(LocalDateTime.now())) {
+            throw new BadRequestException("Assignment deadline has passed");
+        }
+
+        AssignmentSubmission submission = new AssignmentSubmission();
+        submission.setAssignment(assignment);
+        submission.setStudent(student);
+        submission.setContent(request.content());
+        submissionRepository.save(submission);
+
+        return new AssignmentResponse(assignment.getId(), assignment.getTitle(), assignment.getDescription(), assignment.getDueDate(), assignment.getSubmissionType(), assignment.getCreatedAt());
+    }
+
+    @Override
+    @Transactional
+    public AttendanceResponse markAttendance(AttendanceRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Attendance request cannot be null");
+        }
+
+        User student = userRepository.findById(request.studentId())
+                .orElseThrow(() -> new ResourceNotFoundException("Student not found"));
+
+        Attendance existing = attendanceRepository.findByStudentAndDate(student, request.date())
+                .orElse(null);
+
+        if (existing != null) {
+            existing.setStatus(request.status());
+            Attendance saved = attendanceRepository.save(existing);
+            return new AttendanceResponse(saved.getId(), saved.getStudent().getId(), saved.getStudent().getUsername(), saved.getDate(), saved.getStatus());
+        }
+
+        Attendance attendance = new Attendance();
+        attendance.setStudent(student);
+        attendance.setDate(request.date());
+        attendance.setStatus(request.status());
+        Attendance saved = attendanceRepository.save(attendance);
+        return new AttendanceResponse(saved.getId(), saved.getStudent().getId(), saved.getStudent().getUsername(), saved.getDate(), saved.getStatus());
+    }
+
+    @Override
+    public List<AttendanceResponse> getAttendanceForDate(LocalDate date) {
+        return attendanceRepository.findAll().stream()
+                .filter(attendance -> attendance.getDate().equals(date))
+                .map(attendance -> new AttendanceResponse(
+                        attendance.getId(),
+                        attendance.getStudent().getId(),
+                        attendance.getStudent().getUsername(),
+                        attendance.getDate(),
+                        attendance.getStatus()))
+                .toList();
+    }
+
+    @Override
+    public List<StudentAttendanceSummaryResponse> getStudentsSortedByAttendance() {
+        List<User> students = userRepository.findAll().stream()
+                .filter(user -> user.getRoles().stream().anyMatch(role -> role == Role.ROLE_STUDENT))
+                .toList();
+
+        return students.stream()
+                .map(student -> {
+                    List<Attendance> records = attendanceRepository.findAll().stream()
+                            .filter(attendance -> attendance.getStudent().getId().equals(student.getId()))
+                            .toList();
+
+                    double totalScore = 0.0;
+                    for (Attendance record : records) {
+                        String status = record.getStatus();
+                        if ("present".equalsIgnoreCase(status)) {
+                            totalScore += 100.0;
+                        } else if ("late".equalsIgnoreCase(status)) {
+                            totalScore += 50.0;
+                        }
+                    }
+                    double percentage = records.isEmpty() ? 0.0 : totalScore / records.size();
+
+                    return new StudentAttendanceSummaryResponse(
+                            student.getId(),
+                            student.getUsername(),
+                            student.getFirstName(),
+                            student.getLastName(),
+                            percentage);
+                })
+                .sorted(Comparator.comparingDouble(StudentAttendanceSummaryResponse::attendancePercentage)
+                        .thenComparing(StudentAttendanceSummaryResponse::username))
+                .toList();
+    }
+
+    @Override
+    public List<StudentDetailResponse> getStudentsDetails() {
+        List<User> students = userRepository.findAll().stream()
+                .filter(user -> user.getRoles().stream().anyMatch(role -> role == Role.ROLE_STUDENT))
+                .toList();
+
+        return students.stream()
+                .map(student -> {
+                    List<AttendanceRecordResponse> log = attendanceRepository.findAll().stream()
+                            .filter(att -> att.getStudent().getId().equals(student.getId()))
+                            .map(att -> new AttendanceRecordResponse(att.getDate().toString(), att.getStatus()))
+                            .toList();
+
+                    List<Long> submittedAssignmentIds = submissionRepository.findAll().stream()
+                            .filter(sub -> sub.getStudent().getId().equals(student.getId()))
+                            .map(sub -> sub.getAssignment().getId())
+                            .toList();
+
+                    boolean completedRecent = !submittedAssignmentIds.isEmpty();
+
+                    String fullName = student.getFirstName() + " " + student.getLastName();
+                    return new StudentDetailResponse(student.getId(), fullName, log, completedRecent, submittedAssignmentIds);
+                })
+                .toList();
+    }
+}
