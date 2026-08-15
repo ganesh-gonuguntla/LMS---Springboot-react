@@ -11,4 +11,5 @@ import java.util.List;
 public interface AssignmentSubmissionRepository extends JpaRepository<AssignmentSubmission, Long> {
     boolean existsByAssignmentIdAndStudentId(Long assignmentId, Long studentId);
     List<AssignmentSubmission> findAllByStudentIn(List<User> students);
+    List<AssignmentSubmission> findAllByAssignmentId(Long assignmentId);
 }

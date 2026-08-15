@@ -42,7 +42,7 @@ export default function StudentPortal() {
     setSelectedFile(null)
   }
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!activeAssignment) return
 
     if (activeAssignment.type === 'text' && !submissionText.trim()) {
@@ -57,9 +57,19 @@ export default function StudentPortal() {
       return
     }
 
+    let fileContentBase64 = null
+    if (selectedFile) {
+      fileContentBase64 = await new Promise((resolve) => {
+        const reader = new FileReader()
+        reader.onloadend = () => resolve(reader.result)
+        reader.readAsDataURL(selectedFile)
+      })
+    }
+
     submitAssignment(activeAssignment.id, currentUser?.studentId, {
       text: submissionText,
       fileName: selectedFile?.name || null,
+      fileContent: fileContentBase64
     })
 
     closeSubmission()
@@ -143,8 +153,14 @@ export default function StudentPortal() {
               </button>
             </div>
 
-            <p className="submission-type">
-              Submission type: <strong>{activeAssignment.type}</strong>
+            {activeAssignment.documentName && (
+              <p className="reference-doc" style={{ margin: '12px 0 20px', fontSize: '0.9rem', color: 'var(--text-muted)' }}>
+                Reference Material: <a href={activeAssignment.documentContent} download={activeAssignment.documentName} style={{ color: 'var(--green-deep)', fontWeight: 'bold', textDecoration: 'underline' }}>{activeAssignment.documentName}</a>
+              </p>
+            )}
+
+            <p className="submission-type" style={{ marginBottom: '16px' }}>
+              Submission type: <strong>{activeAssignment.type.toUpperCase()}</strong>
             </p>
 
             {(activeAssignment.type === 'text' || activeAssignment.type === 'both') && (
@@ -160,7 +176,10 @@ export default function StudentPortal() {
 
             {(activeAssignment.type === 'file' || activeAssignment.type === 'both') && (
               <div className="custom-file-upload">
-                <span className="file-upload-label">Upload your assignment file</span>
+                <span className="file-upload-label">
+                  Upload your assignment file
+                  {activeAssignment.allowedFileType && ` (Allowed format: ${activeAssignment.allowedFileType.toUpperCase()})`}
+                </span>
                 <label className="drag-drop-zone">
                   <UploadCloudIcon />
                   <span className="drag-drop-text">
@@ -176,6 +195,12 @@ export default function StudentPortal() {
                   <input
                     type="file"
                     className="hidden-file-input"
+                    accept={
+                      activeAssignment.allowedFileType === 'pdf' ? '.pdf' :
+                      activeAssignment.allowedFileType === 'image' ? 'image/*' :
+                      activeAssignment.allowedFileType === 'text' ? '.txt,.doc,.docx' :
+                      '*'
+                    }
                     onChange={(event) => setSelectedFile(event.target.files?.[0] || null)}
                   />
                 </label>

@@ -134,13 +134,7 @@ export default function AuthPage() {
 
           {message && <p className={`message ${message.includes('Invalid') ? 'message--error' : ''}`}>{message}</p>}
 
-          {authMode === 'login' && (
-            <div className="demo-credentials">
-              <p className="demo-credentials__title">Demo accounts</p>
-              <p>Teacher: teacher@greenfield.edu / teacher123</p>
-              <p>Student: ava@greenfield.edu / student123</p>
-            </div>
-          )}
+
 
           <button type="button" className="switch-link" onClick={switchMode}>
             {authMode === 'login'

@@ -8,6 +8,7 @@ import com.example.lms.dto.response.StudentAttendanceSummaryResponse;
 import com.example.lms.dto.request.AttendanceRequest;
 
 import com.example.lms.dto.response.StudentDetailResponse;
+import com.example.lms.dto.response.SubmissionResponse;
 
 import java.util.List;
 
@@ -19,4 +20,5 @@ public interface AssignmentService {
     List<AttendanceResponse> getAttendanceForDate(java.time.LocalDate date);
     List<StudentAttendanceSummaryResponse> getStudentsSortedByAttendance();
     List<StudentDetailResponse> getStudentsDetails();
+    List<SubmissionResponse> getSubmissionsForAssignment(Long assignmentId);
 }

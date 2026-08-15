@@ -8,6 +8,7 @@ import com.example.lms.dto.response.AttendanceResponse;
 import com.example.lms.dto.response.StudentAttendanceSummaryResponse;
 import com.example.lms.dto.response.StudentDetailResponse;
 import com.example.lms.dto.response.AttendanceRecordResponse;
+import com.example.lms.dto.response.SubmissionResponse;
 import com.example.lms.entity.Assignment;
 import com.example.lms.entity.AssignmentSubmission;
 import com.example.lms.entity.Attendance;
@@ -61,9 +62,22 @@ public class AssignmentServiceImpl implements AssignmentService {
         assignment.setDescription(request.description());
         assignment.setDueDate(request.dueDate());
         assignment.setSubmissionType(request.submissionType());
+        assignment.setDocumentName(request.documentName());
+        assignment.setDocumentContent(request.documentContent());
+        assignment.setAllowedFileType(request.allowedFileType());
 
         Assignment saved = assignmentRepository.save(assignment);
-        return new AssignmentResponse(saved.getId(), saved.getTitle(), saved.getDescription(), saved.getDueDate(), saved.getSubmissionType(), saved.getCreatedAt());
+        return new AssignmentResponse(
+                saved.getId(),
+                saved.getTitle(),
+                saved.getDescription(),
+                saved.getDueDate(),
+                saved.getSubmissionType(),
+                saved.getCreatedAt(),
+                saved.getDocumentName(),
+                saved.getDocumentContent(),
+                saved.getAllowedFileType()
+        );
     }
 
     @Override
@@ -75,7 +89,11 @@ public class AssignmentServiceImpl implements AssignmentService {
                         assignment.getDescription(),
                         assignment.getDueDate(),
                         assignment.getSubmissionType(),
-                        assignment.getCreatedAt()))
+                        assignment.getCreatedAt(),
+                        assignment.getDocumentName(),
+                        assignment.getDocumentContent(),
+                        assignment.getAllowedFileType()
+                ))
                 .toList();
     }
 
@@ -108,9 +126,21 @@ public class AssignmentServiceImpl implements AssignmentService {
         submission.setAssignment(assignment);
         submission.setStudent(student);
         submission.setContent(request.content());
+        submission.setFileName(request.fileName());
+        submission.setFileContent(request.fileContent());
         submissionRepository.save(submission);
 
-        return new AssignmentResponse(assignment.getId(), assignment.getTitle(), assignment.getDescription(), assignment.getDueDate(), assignment.getSubmissionType(), assignment.getCreatedAt());
+        return new AssignmentResponse(
+                assignment.getId(),
+                assignment.getTitle(),
+                assignment.getDescription(),
+                assignment.getDueDate(),
+                assignment.getSubmissionType(),
+                assignment.getCreatedAt(),
+                assignment.getDocumentName(),
+                assignment.getDocumentContent(),
+                assignment.getAllowedFileType()
+        );
     }
 
     @Override
@@ -227,6 +257,24 @@ public class AssignmentServiceImpl implements AssignmentService {
                     String fullName = student.getFirstName() + " " + student.getLastName();
                     return new StudentDetailResponse(student.getId(), fullName, log, completedRecent, submittedAssignmentIds);
                 })
+                .toList();
+    }
+
+    @Override
+    public List<SubmissionResponse> getSubmissionsForAssignment(Long assignmentId) {
+        Assignment assignment = assignmentRepository.findById(assignmentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Assignment not found"));
+
+        return submissionRepository.findAllByAssignmentId(assignmentId).stream()
+                .map(sub -> new SubmissionResponse(
+                        sub.getId(),
+                        sub.getStudent().getId(),
+                        sub.getStudent().getFirstName() + " " + sub.getStudent().getLastName(),
+                        sub.getContent(),
+                        sub.getFileName(),
+                        sub.getFileContent(),
+                        sub.getSubmittedAt()
+                ))
                 .toList();
     }
 }

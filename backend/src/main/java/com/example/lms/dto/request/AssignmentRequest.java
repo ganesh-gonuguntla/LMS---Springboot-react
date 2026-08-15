@@ -11,6 +11,9 @@ public record AssignmentRequest(
         @NotBlank(message = "Title is required") String title,
         @NotBlank(message = "Description is required") String description,
         @NotNull(message = "Due date is required") @Future(message = "Due date must be in the future") LocalDateTime dueDate,
-        @NotNull(message = "Submission type is required") SubmissionType submissionType
+        @NotNull(message = "Submission type is required") SubmissionType submissionType,
+        String documentName,
+        String documentContent,
+        String allowedFileType
 ) {
 }

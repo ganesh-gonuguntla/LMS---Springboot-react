@@ -10,6 +10,9 @@ public record AssignmentResponse(
         String description,
         LocalDateTime dueDate,
         SubmissionType submissionType,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        String documentName,
+        String documentContent,
+        String allowedFileType
 ) {
 }

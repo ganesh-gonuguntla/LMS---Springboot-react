@@ -44,6 +44,16 @@ public class Assignment {
     @Column(name = "submission_type", nullable = false)
     private SubmissionType submissionType;
 
+    @Column(name = "document_name")
+    private String documentName;
+
+    @jakarta.persistence.Lob
+    @Column(name = "document_content", columnDefinition = "LONGTEXT")
+    private String documentContent;
+
+    @Column(name = "allowed_file_type")
+    private String allowedFileType;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 }

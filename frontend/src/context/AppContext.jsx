@@ -32,7 +32,10 @@ export function AppProvider({ children }) {
           description: item.description,
           type: item.submissionType ? item.submissionType.toLowerCase() : 'text',
           status: 'pending', // default, calculated dynamically per student below
-          dueDate: item.dueDate ? item.dueDate.slice(0, 10) : ''
+          dueDate: item.dueDate ? item.dueDate.slice(0, 10) : '',
+          documentName: item.documentName || null,
+          documentContent: item.documentContent || null,
+          allowedFileType: item.allowedFileType || null
         }))
         setAssignments(mapped)
       }
@@ -96,7 +99,12 @@ export function AppProvider({ children }) {
         setMessage('Registration successful. Please sign in with your new account.')
         return true
       } else {
-        setMessage(data.message || 'An error occurred during registration.')
+        if (data.errors) {
+          const errMsg = Object.values(data.errors).join(', ')
+          setMessage(errMsg)
+        } else {
+          setMessage(data.message || 'An error occurred during registration.')
+        }
         return false
       }
     } catch (err) {
@@ -127,7 +135,12 @@ export function AppProvider({ children }) {
         setMessage(`Welcome back, ${mappedUser.name}.`)
         return true
       } else {
-        setMessage(data.message || 'Invalid email or password.')
+        if (data.errors) {
+          const errMsg = Object.values(data.errors).join(', ')
+          setMessage(errMsg)
+        } else {
+          setMessage(data.message || 'Invalid email or password.')
+        }
         return false
       }
     } catch (err) {
@@ -198,13 +211,66 @@ export function AppProvider({ children }) {
     }
   }
 
+  const createAssignment = async ({ title, description, dueDate, submissionType, documentName, documentContent, allowedFileType }) => {
+    try {
+      const response = await fetch(`${API_BASE}/assignments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title,
+          description,
+          dueDate,
+          submissionType: submissionType.toUpperCase(),
+          documentName,
+          documentContent,
+          allowedFileType
+        })
+      })
+
+      const data = await response.json()
+      if (response.ok) {
+        setMessage('Assignment created successfully.')
+        await fetchData()
+        return true
+      } else {
+        if (data.errors) {
+          const errMsg = Object.values(data.errors).join(', ')
+          setMessage(errMsg)
+        } else {
+          setMessage(data.message || 'Failed to create assignment.')
+        }
+        return false
+      }
+    } catch (err) {
+      setMessage('Server error while creating assignment.')
+      return false
+    }
+  }
+
+  const fetchSubmissions = async (assignmentId) => {
+    try {
+      const response = await fetch(`${API_BASE}/assignments/${assignmentId}/submissions`)
+      if (response.ok) {
+        return await response.json()
+      } else {
+        setMessage('Failed to fetch assignment submissions.')
+        return []
+      }
+    } catch (err) {
+      setMessage('Server error while fetching submissions.')
+      return []
+    }
+  }
+
   const submitAssignment = async (assignmentId, studentId, payload) => {
     try {
       const response = await fetch(`${API_BASE}/assignments/${assignmentId}/submit/${studentId}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          content: payload.text || payload.fileName || 'Submitted'
+          content: payload.text || `File: ${payload.fileName}`,
+          fileName: payload.fileName || null,
+          fileContent: payload.fileContent || null
         })
       })
 
@@ -253,6 +319,8 @@ export function AppProvider({ children }) {
     logout,
     markAttendance,
     submitAssignment,
+    createAssignment,
+    fetchSubmissions,
   }
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>

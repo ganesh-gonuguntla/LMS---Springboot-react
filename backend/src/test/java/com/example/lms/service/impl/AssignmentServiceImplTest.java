@@ -47,7 +47,7 @@ class AssignmentServiceImplTest {
         when(userRepository.findById(2L)).thenReturn(Optional.of(student));
         when(submissionRepository.existsByAssignmentIdAndStudentId(1L, 2L)).thenReturn(false);
 
-        AssignmentSubmissionRequest request = new AssignmentSubmissionRequest("Completed");
+        AssignmentSubmissionRequest request = new AssignmentSubmissionRequest("Completed", null, null);
 
         Throwable exception = assertThrows(BadRequestException.class, () -> assignmentService.submitAssignment(1L, 2L, request));
         assertNotNull(exception);

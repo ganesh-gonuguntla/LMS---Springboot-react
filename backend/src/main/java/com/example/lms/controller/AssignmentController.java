@@ -7,6 +7,7 @@ import com.example.lms.dto.response.AssignmentResponse;
 import com.example.lms.dto.response.AttendanceResponse;
 import com.example.lms.dto.response.StudentAttendanceSummaryResponse;
 import com.example.lms.dto.response.StudentDetailResponse;
+import com.example.lms.dto.response.SubmissionResponse;
 import com.example.lms.service.AssignmentService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -68,5 +69,10 @@ public class AssignmentController {
     @GetMapping("/teacher/students")
     public ResponseEntity<List<StudentDetailResponse>> getStudentsDetails() {
         return ResponseEntity.ok(assignmentService.getStudentsDetails());
+    }
+
+    @GetMapping("/{assignmentId}/submissions")
+    public ResponseEntity<List<SubmissionResponse>> getSubmissionsForAssignment(@PathVariable Long assignmentId) {
+        return ResponseEntity.ok(assignmentService.getSubmissionsForAssignment(assignmentId));
     }
 }
